@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Add job{% endblock %}
+{% block body %}
+<div class="card">
+  <form method="get">
+    <label>Paste a job URL (Ashby, Greenhouse, Lever, LinkedIn or most career pages)</label>
+    <div class="row" style="border:0;padding:0">
+      <input type="url" name="url" value="{{ job.url or '' }}" placeholder="https://jobs.ashbyhq.com/…" style="flex:1" autofocus>
+      <button>Fetch</button>
+    </div>
+  </form>
+</div>
+{% if error %}<p class="warn">{{ error }}</p>{% endif %}
+{% if flags %}<p class="warn">Heads up: this matches your exclude filters ({{ flags }}). It'll be saved under "hidden by filters".</p>{% endif %}
+<form method="post" class="card">
+  <input type="hidden" name="source" value="{{ job.source or 'manual' }}">
+  <input type="hidden" name="posted_at" value="{{ job.posted_at or '' }}">
+  <div class="grid">
+    <div><label>Company</label><input type="text" name="company" value="{{ job.company or '' }}"></div>
+    <div><label>Title</label><input type="text" name="title" value="{{ job.title or '' }}" required></div>
+    <div><label>Location</label><input type="text" name="location" value="{{ job.location or '' }}"></div>
+    <div><label>Salary</label><input type="text" name="salary" value=""></div>
+  </div>
+  <label><input type="checkbox" name="remote" {{ 'checked' if job.remote }}> Remote</label>
+  <label>URL</label><input type="url" name="url" value="{{ job.url or '' }}">
+  <label>Notes</label><textarea name="notes" placeholder="Why is it interesting? Who do you know there?"></textarea>
+  <label>Description</label><textarea name="description" style="min-height:14rem">{{ job.description or '' }}</textarea>
+  <label>Status</label>
+  <select name="status">{% for s in statuses %}<option {{ 'selected' if s == 'saved' }}>{{ s }}</option>{% endfor %}</select>
+  <p><button>Save job</button></p>
+</form>
+<div class="card muted">
+  <b>Add from any page in one click:</b> drag this link to your bookmarks bar, then click it while viewing a job posting:
+  <a class="btn" href="javascript:location.href='{{ request.host_url }}add?url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title)">+ Save job</a>
+</div>
+{% endblock %}

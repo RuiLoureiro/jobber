@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Job hunt{% endblock %}</title>
+<style>
+  :root { --bg:#fafaf9; --fg:#1c1917; --muted:#78716c; --line:#e7e5e4; --card:#fff; --accent:#2563eb; --warn:#b45309; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1c1917; --fg:#e7e5e4; --muted:#a8a29e; --line:#3f3a36; --card:#262220; --accent:#60a5fa; --warn:#fbbf24; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 1rem; }
+  nav { display:flex; gap:1rem; flex-wrap:wrap; align-items:center; padding:.75rem 1rem; border-bottom:1px solid var(--line); background:var(--card); }
+  nav b { margin-right:auto; }
+  a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+  .muted { color: var(--muted); font-size: .9em; }
+  .warn { color: var(--warn); }
+  .tabs { display:flex; gap:.25rem; flex-wrap:wrap; margin:.5rem 0 1rem; }
+  .tabs a { padding:.3rem .7rem; border-radius:999px; border:1px solid var(--line); color:var(--fg); }
+  .tabs a.on { background:var(--fg); color:var(--bg); border-color:var(--fg); }
+  .row { display:flex; gap:1rem; align-items:center; padding:.6rem 0; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .row .main { flex:1; min-width: 240px; }
+  input, select, textarea, button { font: inherit; color: inherit; background: var(--card); border:1px solid var(--line); border-radius:6px; padding:.4rem .55rem; }
+  button, .btn { cursor:pointer; background: var(--accent); color:#fff; border-color: var(--accent); padding:.4rem .9rem; border-radius:6px; display:inline-block; }
+  button.plain { background: var(--card); color: var(--fg); border-color: var(--line); }
+  label { display:block; margin:.6rem 0 .2rem; font-weight:600; font-size:.9em; }
+  input[type=text], input[type=url], input[type=date], textarea { width:100%; }
+  textarea { min-height: 6rem; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 1rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:1rem; margin-bottom:1rem; }
+  .desc { white-space: pre-wrap; max-height: 70vh; overflow:auto; }
+  .chip { display:inline-block; padding:0 .5rem; border-radius:999px; border:1px solid var(--line); font-size:.8em; margin: 0 .2rem .2rem 0; }
+  .chip form { display:inline; } .chip button { background:none; border:0; color:var(--muted); padding:0 0 0 .2rem; }
+</style>
+</head>
+<body>
+<nav>
+  <b>Job hunt</b>
+  <a href="{{ url_for('index', status='inbox') }}">Inbox</a>
+  <a href="{{ url_for('index') }}">Tracker</a>
+  <a href="{{ url_for('add') }}">+ Add job</a>
+  <a href="{{ url_for('companies') }}">Companies</a>
+  <a href="{{ url_for('resumes') }}">Resumes</a>
+  <a href="{{ url_for('filters') }}">Filters</a>
+</nav>
+<main>{% block body %}{% endblock %}</main>
+</body>
+</html>

@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>{{ r.name }}</title>
+<style>
+  {% include "_resume_css.html" %}
+  {{ css }}
+  body { margin:0; background:#fff; }
+  .page { padding:0 !important; }
+  @media screen { body { padding:2rem; } .page { max-width:210mm; margin:auto; } .hint { font:14px system-ui; color:#666; text-align:center; margin-bottom:1rem; } }
+  @media print { .hint { display:none; } }
+</style></head>
+<body>
+<p class="hint">In the print dialog, choose "Save as PDF" and turn off headers and footers.</p>
+<div class="page resume">{{ html|safe }}</div>
+<script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>
+</body></html>

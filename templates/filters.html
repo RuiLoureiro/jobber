@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Filters{% endblock %}
+{% block body %}
+{% set info = {
+  'exclude_any': ('Exclude industries', 'Jobs whose company, title or description mention these are hidden (not deleted). Use it for adtech, fintech, crypto and similar.'),
+  'exclude_title': ('Exclude roles', 'Jobs whose title contains these are hidden.'),
+  'location_include': ('Locations to keep', 'When checking boards, a job is imported only if one of its locations mentions one of these, or is plain "Remote" with no country. Jobs you add by hand are always kept.'),
+} %}
+<p class="muted">Terms match whole words without regard to case, so "crypto" doesn't match "cryptography". Changing exclude filters re-checks the jobs in your inbox.</p>
+{% for kind, rows in grouped.items() %}
+<div class="card">
+  <b>{{ info[kind][0] }}</b>
+  <p class="muted">{{ info[kind][1] }}</p>
+  {% for r in rows %}
+    <span class="chip">{{ r.term }}<form method="post"><button name="delete" value="{{ r.id }}" title="remove">×</button></form></span>
+  {% endfor %}
+  <form method="post" class="row" style="border:0">
+    <input type="hidden" name="kind" value="{{ kind }}">
+    <input type="text" name="term" placeholder="add term" style="max-width:240px">
+    <button class="plain">Add</button>
+  </form>
+</div>
+{% endfor %}
+{% endblock %}

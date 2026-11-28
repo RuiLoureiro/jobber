@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Companies{% endblock %}
+{% block body %}
+{% if message %}<p class="card">{{ message }}</p>{% endif %}
+<div class="card">
+  <form method="post" action="{{ url_for('refresh') }}" style="display:inline">
+    <button>Check all boards</button>
+  </form>
+  <span class="muted">Fetches every job from the boards below and adds new ones in the Netherlands or remote to your <a href="{{ url_for('index', status='inbox') }}">inbox</a>. This takes about 30 seconds.</span>
+</div>
+<form method="post" class="card">
+  <b>Watch a company's job board</b>
+  <div class="grid">
+    <div><label>Job board URL</label><input type="url" name="board_url" placeholder="https://jobs.ashbyhq.com/clickhouse" required></div>
+    <div><label>Name</label><input type="text" name="name" placeholder="ClickHouse"></div>
+    <div><label>Notes</label><input type="text" name="notes" placeholder="Why it's interesting"></div>
+  </div>
+  <p class="muted">Ashby (jobs.ashbyhq.com/…), Greenhouse (boards.greenhouse.io/… or job-boards.greenhouse.io/…) and Lever (jobs.lever.co/…). A company's "Careers" page usually links to one of these.</p>
+  <button>Add &amp; check</button>
+</form>
+{% for c in companies %}
+<div class="row">
+  <div class="main"><b>{{ c.name }}</b> <span class="muted">{% if c.ats %}{{ c.ats }}/{{ c.slug }}{% else %}no job board linked: add it with the form above, using the same name{% endif %} · {{ c.n_jobs }} tracked{% if c.last_checked %} · checked {{ c.last_checked[:16].replace('T', ' ') }}{% endif %}{% if c.notes %} · {{ c.notes }}{% endif %}</span></div>
+  <a class="muted" href="{{ url_for('index', status='all', q=c.name) }}">jobs</a>
+  <form method="post" action="{{ url_for('delete_company', cid=c.id) }}"><button class="plain">Remove</button></form>
+</div>
+{% endfor %}
+{% endblock %}

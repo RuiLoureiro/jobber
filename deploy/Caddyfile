@@ -1,0 +1,4 @@
+# Replace with your domain. No domain? Use <server-ip>.sslip.io, e.g. 203-0-113-7.sslip.io
+jobs.example.com {
+    reverse_proxy 127.0.0.1:8000
+}

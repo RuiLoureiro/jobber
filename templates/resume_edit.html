@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{{ r.name }} · Resume{% endblock %}
+{% block body %}
+<style>
+  main { max-width: none; }
+  {% include "_resume_css.html" %}
+  .editor { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:1rem; align-items:start; }
+  @media (max-width: 900px) { .editor { grid-template-columns: 1fr; } }
+  #md { width:100%; height: calc(100vh - 13rem); min-height: 24rem; font: 13px/1.5 ui-monospace, Menlo, monospace; resize: vertical; }
+  .preview-wrap { overflow:auto; height: calc(100vh - 13rem); min-height: 24rem; background: var(--line); border-radius:8px; padding: 1rem; }
+  .page { width: 210mm; min-height: 297mm; margin: 0 auto; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
+  .page.letter { width: 8.5in; min-height: 11in; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:.75rem; align-items:center; margin-bottom: .75rem; }
+  .toolbar label { display:inline; margin:0; font-weight:normal; }
+  .toolbar input[type=number] { width: 4.5rem; }
+  details.job { margin-bottom:.75rem; } details.job .desc { max-height: 40vh; font-size:.9em; }
+</style>
+<style id="dynamic">{{ css }}</style>
+
+<div class="toolbar">
+  <input type="text" id="name" value="{{ r.name }}" style="width:auto;min-width:14rem;font-weight:600">
+  <label>Font <select id="font">{% for label, f in fonts.items() %}<option value="{{ f }}" {{ 'selected' if f == styles.font }}>{{ label }}</option>{% endfor %}</select></label>
+  <label>Size <input type="number" id="fontSize" min="8" max="18" step="0.5" value="{{ styles.fontSize }}"></label>
+  <label>Line <input type="number" id="lineHeight" min="1" max="2" step="0.05" value="{{ styles.lineHeight }}"></label>
+  <label>Margin <input type="number" id="margin" min="0" max="120" step="4" value="{{ styles.margin }}"></label>
+  <label>Spacing <input type="number" id="paragraphSpace" min="0" max="40" value="{{ styles.paragraphSpace }}"></label>
+  <label>Color <input type="color" id="themeColor" value="{{ styles.themeColor }}"></label>
+  <label>Paper <select id="paper"><option {{ 'selected' if styles.paper == 'A4' }}>A4</option><option {{ 'selected' if styles.paper == 'Letter' }}>Letter</option></select></label>
+  <span id="status" class="muted">saved</span>
+  <a class="btn" href="{{ url_for('resume_pdf', rid=r.id) }}" target="_blank" style="margin-left:auto">Export PDF</a>
+</div>
+
+{% for j in jobs %}
+<details class="job card"><summary>Tailored for <b>{{ j.title }}</b> at {{ j.company }} (<a href="{{ url_for('job_detail', job_id=j.id) }}">job</a>). Show description</summary>
+  <div class="desc">{{ j.description }}</div></details>
+{% endfor %}
+
+<div class="editor">
+  <textarea id="md" spellcheck="true">{{ r.markdown }}</textarea>
+  <div class="preview-wrap"><div id="preview" class="page resume {{ 'letter' if styles.paper == 'Letter' }}">{{ html|safe }}</div></div>
+</div>
+<details class="muted" style="margin-top:.75rem"><summary>Syntax cheatsheet</summary>
+<pre>
+# Name                       ## Section heading
+**Role**                     - bullet point
+  : **Company**              Icons: ::tabler:brand-github::  (search names on icones.js.org)
+  : **Dates**                 sized/colored: ::mdi:home =20 /red::
+(a line followed by "  : x" lines becomes one row, spread across the page)
+\newpage   forces a page break        \\[10px]   adds vertical space
+</pre></details>
+
+<script>
+const $ = id => document.getElementById(id);
+const styleIds = ['font', 'fontSize', 'lineHeight', 'margin', 'paragraphSpace', 'themeColor', 'paper'];
+let timer;
+function save() {
+  $('status').textContent = 'saving…';
+  const styles = Object.fromEntries(styleIds.map(id => [id, $(id).value]));
+  fetch('{{ url_for("resume_save", rid=r.id) }}', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({markdown: $('md').value, name: $('name').value, styles}),
+  }).then(r => r.json()).then(d => {
+    $('preview').innerHTML = d.html;
+    $('dynamic').textContent = d.css;
+    $('preview').classList.toggle('letter', styles.paper === 'Letter');
+    fit();
+    $('status').textContent = 'saved';
+  }).catch(() => $('status').textContent = 'not saved (offline?)');
+}
+function fit() {  // scale the A4/Letter page down to fit the preview pane
+  const page = $('preview'); page.style.zoom = 1;
+  const avail = page.parentElement.clientWidth - 32;
+  page.style.zoom = Math.min(1, avail / page.offsetWidth);
+}
+window.addEventListener('resize', fit); fit();
+const later = () => { clearTimeout(timer); $('status').textContent = 'editing…'; timer = setTimeout(save, 400); };
+$('md').addEventListener('input', later);
+$('name').addEventListener('input', later);
+styleIds.forEach(id => $(id).addEventListener('input', later));
+$('md').addEventListener('keydown', e => {
+  if (e.key === 'Tab') { e.preventDefault(); document.execCommand('insertText', false, '  '); }
+  if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(); }
+});
+</script>
+{% endblock %}

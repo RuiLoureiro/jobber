@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Resumes{% endblock %}
+{% block body %}
+<form method="post" class="card row" style="border:1px solid var(--line)">
+  <input type="text" name="name" placeholder="Resume name, e.g. Backend – general" style="flex:1">
+  <button>New resume</button>
+</form>
+<p class="muted">You write resumes in Markdown with a live preview, then export to PDF with your browser's "Save as PDF".
+  To tailor a resume for one application, open the job and press "Tailor a resume for this job".</p>
+{% for r in resumes %}
+<div class="row">
+  <div class="main"><a href="{{ url_for('resume_edit', rid=r.id) }}"><b>{{ r.name }}</b></a>
+    <div class="muted">edited {{ r.updated_at[:16].replace('T', ' ') }}{% if r.n_jobs %} · used for {{ r.n_jobs }} job(s){% endif %}</div></div>
+  <a class="muted" href="{{ url_for('resume_pdf', rid=r.id) }}" target="_blank">PDF</a>
+  <form method="post" action="{{ url_for('resume_duplicate', rid=r.id) }}"><button class="plain">Duplicate</button></form>
+  <form method="post" action="{{ url_for('resume_delete', rid=r.id) }}" onsubmit="return this.dataset.ok || (this.querySelector('button').textContent='Really delete?', this.dataset.ok=1, false)"><button class="plain">Delete</button></form>
+</div>
+{% else %}
+<p class="muted">No resumes yet. Create one above; it starts from a template.</p>
+{% endfor %}
+{% endblock %}

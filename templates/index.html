@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block body %}
+<form class="row" style="border:0">
+  <input type="hidden" name="status" value="{{ status }}">
+  <input type="text" name="q" value="{{ q }}" placeholder="Search company, title, location, notes…" style="flex:1">
+  <button class="plain">Search</button>
+</form>
+<div class="tabs">
+  {% for s in statuses %}
+    <a href="{{ url_for('index', status=s) }}" class="{{ 'on' if s == status and not show_flagged }}" title="{{ help[s] }}">{{ s }} {{ counts.get(s, 0) }}</a>
+  {% endfor %}
+  <a href="{{ url_for('index', status='all') }}" class="{{ 'on' if status == 'all' and not show_flagged }}">all</a>
+</div>
+<p class="muted">{{ help.get(status, 'Everything') }}.
+  {% if n_flagged and not show_flagged %}<a class="warn" href="{{ url_for('index', status=status, flagged=1) }}">{{ n_flagged }} hidden by your filters</a>{% endif %}
+  {% if show_flagged %}Showing jobs hidden by your filters. <a href="{{ url_for('index', status=status) }}">Back</a>{% endif %}
+</p>
+{% for j in jobs %}
+<div class="row">
+  <div class="main">
+    <a href="{{ url_for('job_detail', job_id=j.id) }}"><b>{{ j.title or '(untitled)' }}</b></a> · {{ j.company }}
+    <div class="muted">{{ j.location }}{% if j.remote and 'remote' not in (j.location or '').lower() %} · remote{% endif %}
+      {% if j.applied_on %} · applied {{ j.applied_on }}{% elif j.posted_at %} · posted {{ j.posted_at }}{% endif %}
+      {% if j.flagged %} · <span class="warn">matched: {{ j.flagged }}</span>{% endif %}
+      {% if j.notes %} · {{ j.notes[:80] }}{% endif %}</div>
+  </div>
+  <a href="{{ j.url }}" target="_blank" rel="noopener" class="muted">open ↗</a>
+  <form method="post" action="{{ url_for('set_status', job_id=j.id) }}">
+    <select name="status" onchange="this.form.submit()">
+      {% for s in statuses %}<option {{ 'selected' if s == j.status }}>{{ s }}</option>{% endfor %}
+    </select>
+  </form>
+</div>
+{% else %}
+<p class="muted">Nothing here yet.{% if status == 'inbox' %} Go to <a href="{{ url_for('companies') }}">Companies</a> and press "Check all boards".{% endif %}</p>
+{% endfor %}
+{% endblock %}

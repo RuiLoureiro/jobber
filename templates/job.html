@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ job.title }} · {{ job.company }}{% endblock %}
+{% block body %}
+{% if dupe %}<p class="warn">You already saved this one.</p>{% endif %}
+<h2 style="margin-bottom:0">{{ job.title }}</h2>
+<p class="muted">{{ job.company }} · {{ job.location }} · from {{ job.source }}{% if job.posted_at %} · posted {{ job.posted_at }}{% endif %} · <a href="{{ job.url }}" target="_blank" rel="noopener">open posting ↗</a></p>
+<form method="post" class="card">
+  {% if job.flagged %}
+    <p class="warn">Hidden by filters (matched: {{ job.flagged }}).
+      <label style="display:inline;font-weight:normal"><input type="checkbox" name="unflag"> Keep it anyway</label></p>
+  {% endif %}
+  <div class="grid">
+    <div><label>Status</label><select name="status">{% for s in statuses %}<option {{ 'selected' if s == job.status }}>{{ s }}</option>{% endfor %}</select></div>
+    <div><label>Applied on</label><input type="date" name="applied_on" value="{{ job.applied_on }}"></div>
+    <div><label>Salary</label><input type="text" name="salary" value="{{ job.salary }}"></div>
+    <div><label>Location</label><input type="text" name="location" value="{{ job.location }}"></div>
+    <div><label>Company</label><input type="text" name="company" value="{{ job.company }}"></div>
+    <div><label>Title</label><input type="text" name="title" value="{{ job.title }}"></div>
+    <div><label>Resume sent</label><select name="resume_id"><option value="">(none)</option>
+      {% for rr in all_resumes() %}<option value="{{ rr.id }}" {{ 'selected' if rr.id == job.resume_id }}>{{ rr.name }}</option>{% endfor %}</select>
+      {% if job.resume_id %}<a class="muted" href="{{ url_for('resume_edit', rid=job.resume_id) }}">open</a>{% endif %}</div>
+  </div>
+  <label><input type="checkbox" name="remote" {{ 'checked' if job.remote }}> Remote</label>
+  <input type="hidden" name="url" value="{{ job.url }}">
+  <label>Notes</label><textarea name="notes" placeholder="Contacts, interview dates, impressions, next steps…">{{ job.notes }}</textarea>
+  <p><button>Save</button></p>
+</form>
+{% set rs = all_resumes() %}
+<div class="card">
+  {% if rs %}
+  <form method="post" action="{{ url_for('tailor', job_id=job.id) }}" class="row" style="border:0;padding:0">
+    <b>Tailor a resume for this job:</b> start from
+    <select name="resume_id" required>{% for rr in rs %}<option value="{{ rr.id }}">{{ rr.name }}</option>{% endfor %}</select>
+    <button>Make a copy &amp; edit</button>
+  </form>
+  {% else %}<span class="muted">Make a <a href="{{ url_for('resumes') }}">resume</a> to tailor it for this job.</span>{% endif %}
+</div>
+<div class="card desc">{{ job.description or 'No description saved.' }}</div>
+<form method="post" action="{{ url_for('delete_job', job_id=job.id) }}">
+  <button class="plain">Delete this job</button>
+</form>
+{% endblock %}
