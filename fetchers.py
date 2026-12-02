@@ -190,12 +190,45 @@ def fetch_job(url):
         job["source"] = "linkedin"
         return job
 
-    return _generic(url)
-
-
-def _generic(url):
-    """Any page: try schema.org JobPosting JSON-LD, then OpenGraph / <title>."""
     soup = BeautifulSoup(_get(url).text, "html.parser")
+    # Many career sites are a page of their own on top of an applicant tracking system: their
+    # "Apply" link goes to the job on Ashby, Greenhouse or Lever, which has it all, exactly.
+    if ats_url := _ats_job_link(soup, url):
+        try:
+            job = fetch_job(ats_url)
+        except Exception:
+            job = None
+        if job and job.get("title"):
+            # The tracking system only knows the company by its short name ("monumental").
+            if site := _meta(soup, "og:site_name"):
+                job["company"] = site
+            return job
+    return _generic(url, soup)
+
+
+# Job pages on the tracking systems above, as a career page links to them.
+ATS_JOB = re.compile(
+    r"https?://(?:jobs\.ashbyhq\.com/[^/\s\"'?#]+/[0-9a-f-]{36}"
+    r"|(?:boards|job-boards)(?:\.eu)?\.greenhouse\.io/[^/\s\"'?#]+/jobs/\d+"
+    r"|jobs(?:\.eu)?\.lever\.co/[^/\s\"'?#]+/[0-9a-f-]{36})", re.I)
+
+
+def _ats_job_link(soup, url):
+    """The first link on the page to a job on Ashby, Greenhouse or Lever, unless the page is one."""
+    for a in soup.find_all("a", href=True):
+        if (m := ATS_JOB.match(a["href"])) and urlparse(m.group(0)).netloc != urlparse(url).netloc:
+            return m.group(0)
+    return None
+
+
+def _meta(soup, prop):
+    tag = soup.find("meta", property=prop) or soup.find("meta", attrs={"name": prop})
+    return (tag.get("content") or "").strip() if tag else ""
+
+
+def _generic(url, soup=None):
+    """Any page: try schema.org JobPosting JSON-LD, then the page itself and its OpenGraph tags."""
+    soup = soup or BeautifulSoup(_get(url).text, "html.parser")
     job = {"url": url, "company": "", "title": "", "location": "", "remote": False,
            "description": "", "source": urlparse(url).netloc, "posted_at": ""}
 
@@ -210,12 +243,52 @@ def _generic(url):
                 _fill_from_jsonld(job, it)
                 return job
 
-    og = soup.find("meta", property="og:title")
-    job["title"] = (og and og.get("content")) or (soup.title.string.strip() if soup.title and soup.title.string else "")
-    desc = soup.find("meta", property="og:description") or soup.find("meta", attrs={"name": "description"})
-    job["description"] = (desc and desc.get("content")) or ""
+    page_title = _meta(soup, "og:title") or (soup.title.string.strip() if soup.title and soup.title.string else "")
+    summary = _meta(soup, "og:description") or _meta(soup, "description")
+    h1 = soup.find("h1")
+    heading = h1.get_text(" ", strip=True) if h1 else ""
+
+    # The job's own heading beats the page title, which usually carries the company too.
+    job["title"] = heading if 0 < len(heading) <= 120 else page_title
+    job["company"] = _meta(soup, "og:site_name") or _company_from(page_title, job["title"], summary)
+    job["location"] = _location_from(summary, h1)
+    job["remote"] = "remote" in job["location"].lower()
+    job["description"] = _main_text(soup) or summary
     _linkedin_extras(job, url, soup)
     return job
+
+
+def _company_from(page_title, title, summary):
+    """"Monumental · Software Engineer", "Engineer | Monumental", "Engineer at Monumental"."""
+    for part in re.split(r"\s+[·|–—-]\s+", page_title):
+        if part and part.strip() != title and len(part) <= 60:
+            return part.strip()
+    m = re.search(r"\bat ([A-Z][\w&.' -]{1,40}?)(?: in |[.,]|$)", summary or "")
+    return m.group(1).strip() if m else ""
+
+
+def _location_from(summary, h1):
+    """"… at Monumental in Amsterdam." or the short line under the heading ("Amsterdam, Full-time")."""
+    m = re.search(r"\bin ([A-Z][\w .'-]{1,40}?)(?:[.,;]| for | as |$)", summary or "")
+    if m:
+        return m.group(1).strip()
+    line = h1.find_next(["p", "div", "span"]) if h1 else None
+    text = line.get_text(" ", strip=True) if line else ""
+    if 0 < len(text) <= 80 and "," in text:
+        return text.split(",")[0].strip()
+    return ""
+
+
+def _main_text(soup):
+    """The page's main content as text: <main>, <article> or the element marked as main."""
+    for el in (soup.find("main"), soup.find("article"), soup.find(attrs={"role": "main"})):
+        if el:
+            for junk in el.find_all(["script", "style", "nav", "header", "footer", "form"]):
+                junk.decompose()
+            text = re.sub(r"\n{3,}", "\n\n", el.get_text("\n", strip=True))
+            if len(text) > 200:
+                return text
+    return ""
 
 
 def _fill_from_jsonld(job, it):

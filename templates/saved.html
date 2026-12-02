@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Saved{% endblock %}
+{% block body %}
+<div class="head">
+  <h2>Saved jobs</h2>
+  <a class="btn" href="{{ url_for('add') }}">+ Add job</a>
+</div>
+<form class="row" style="border:0">
+  <input type="hidden" name="status" value="{{ status }}">
+  <input type="text" name="q" value="{{ q }}" placeholder="Search company, title, location, notes…" style="flex:1">
+  <button class="plain">Search</button>
+</form>
+<div class="tabs">
+  {% for s in statuses %}
+    <a href="{{ url_for('index', status=s) }}" class="{{ 'on' if s == status and not show_flagged }}" title="{{ help[s] }}">{{ s }} {{ counts.get(s, 0) }}</a>
+  {% endfor %}
+  <a href="{{ url_for('index', status='all') }}" class="{{ 'on' if status == 'all' and not show_flagged }}">all {{ counts.get('all', 0) }}</a>
+</div>
+<p class="muted">{{ help.get(status, 'Everything you track') }}.
+  {% if n_flagged and not show_flagged %}<a class="warn" href="{{ url_for('index', status=status, flagged=1) }}">{{ n_flagged }} hidden by your filters</a>{% endif %}
+  {% if show_flagged %}Showing jobs hidden by your filters. <a href="{{ url_for('index', status=status) }}">Back</a>{% endif %}
+</p>
+{% for j in jobs %}{% include "_job_row.html" %}{% else %}
+<p class="muted">Nothing here yet. Add a job you found, or save one from your <a href="{{ url_for('alerts') }}">job alerts</a>.</p>
+{% endfor %}
+
+<h2 id="companies">Companies</h2>
+<p class="muted">Every company you have a job for, and the ones whose job board you watch in <a href="{{ url_for('alerts') }}#sources">Job alerts</a>.</p>
+{% for c in companies %}
+<div class="row">
+  <div class="main"><b>{{ c.name }}</b>
+    <span class="muted">{{ c.n_jobs }} saved{% if c.ats %} · board watched ({{ c.ats }}){% endif %}{% if c.notes %} · {{ c.notes }}{% endif %}</span></div>
+  <a class="muted" href="{{ url_for('index', status='all', q=c.name) }}">jobs</a>
+  <form method="post" action="{{ url_for('delete_company', cid=c.id) }}"><button class="plain">Remove</button></form>
+</div>
+{% else %}
+<p class="muted">No companies yet: they appear as you save jobs.</p>
+{% endfor %}
+{% endblock %}

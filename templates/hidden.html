@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Hidden by your filters{% endblock %}
+{% block body %}
+<h2>New jobs hidden by your filters</h2>
+<p class="muted">Each says which filter hid it. Save one to keep it anyway, or change the <a href="{{ url_for('alerts') }}#filters">filters</a>. <a href="{{ url_for('alerts') }}">Back to job alerts</a></p>
+{% for j in jobs %}{% set actions = true %}{% include "_job_row.html" %}{% else %}
+<p class="muted">Nothing hidden.</p>
+{% endfor %}
+{% endblock %}

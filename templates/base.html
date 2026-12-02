@@ -13,6 +13,10 @@
   main { max-width: 1000px; margin: 0 auto; padding: 1rem; }
   nav { display:flex; gap:1rem; flex-wrap:wrap; align-items:center; padding:.75rem 1rem; border-bottom:1px solid var(--line); background:var(--card); }
   nav b { margin-right:auto; }
+  nav a.on { color: var(--fg); font-weight: 600; }
+  h2 { margin: 1.5rem 0 .5rem; font-size: 1.15rem; }
+  .head { display:flex; gap:1rem; align-items:baseline; flex-wrap:wrap; }
+  .head h2 { margin-right:auto; }
   a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
   .muted { color: var(--muted); font-size: .9em; }
   .warn { color: var(--warn); }
@@ -39,12 +43,9 @@
 <nav>
   <b>Job hunt</b>
   {% if g.user %}
-  <a href="{{ url_for('index', status='inbox') }}">Inbox</a>
-  <a href="{{ url_for('index') }}">Tracker</a>
-  <a href="{{ url_for('add') }}">+ Add job</a>
-  <a href="{{ url_for('companies') }}">Companies</a>
-  <a href="{{ url_for('resumes') }}">Resumes</a>
-  <a href="{{ url_for('filters') }}">Filters</a>
+  <a href="{{ url_for('index') }}" class="{{ 'on' if request.endpoint == 'index' }}">Saved</a>
+  <a href="{{ url_for('alerts') }}" class="{{ 'on' if request.endpoint in ('alerts', 'alerts_hidden') }}">Job alerts</a>
+  <a href="{{ url_for('resumes') }}" class="{{ 'on' if request.endpoint in ('resumes', 'resume_edit') }}">Resumes</a>
   <form method="post" action="{{ url_for('logout') }}" style="display:inline">
     <span class="muted">{{ g.user.handle }}</span> <button class="plain">Log out</button>
   </form>

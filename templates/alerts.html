@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Job alerts{% endblock %}
+{% block body %}
+{% if message %}<p class="card">{{ message }}</p>{% endif %}
+
+<div class="head">
+  <h2>Last check</h2>
+  {% if sources %}
+  <form method="post" action="{{ url_for('refresh') }}"><button>Check now</button></form>
+  {% endif %}
+</div>
+{% if last %}
+<p>{{ last.at[:16].replace('T', ' ') }}: {{ last.boards }} board(s), {{ last.seen }} job(s) on them,
+  {{ last.matched }} in a location you keep, <b>{{ last.added }} new</b>.
+  {% if last.errors %}<br><span class="warn">Problems: {{ last.errors }}</span>{% endif %}</p>
+{% else %}
+<p class="muted">No check yet. {% if sources %}Press "Check now", or wait for the morning check at 07:00.{% else %}Add a job board below first.{% endif %}</p>
+{% endif %}
+
+<h2>New jobs</h2>
+<p class="muted">Jobs the checks found that you have not looked at yet. Save the ones you want; dismiss the rest.
+  {% if n_hidden %}<a class="warn" href="{{ url_for('alerts_hidden') }}">{{ n_hidden }} hidden by your filters</a>{% endif %}</p>
+{% if found %}<p class="muted">From the last check:</p>{% endif %}
+{% for j in found %}{% set actions = true %}{% include "_job_row.html" %}{% endfor %}
+{% if earlier %}<p class="muted">From earlier checks:</p>{% endif %}
+{% for j in earlier %}{% set actions = true %}{% include "_job_row.html" %}{% endfor %}
+{% if not found and not earlier %}<p class="muted">Nothing new.</p>{% endif %}
+
+<h2 id="sources">Job boards to check</h2>
+<p class="muted">Checked every morning at 07:00, and whenever you press "Check now".</p>
+{% for c in sources %}
+<div class="row">
+  <div class="main"><b>{{ c.name }}</b> <span class="muted">{{ c.ats }}/{{ c.slug }}{% if c.last_checked %} · checked {{ c.last_checked[:16].replace('T', ' ') }}{% endif %}{% if c.notes %} · {{ c.notes }}{% endif %}</span></div>
+  <form method="post" action="{{ url_for('delete_company', cid=c.id) }}"><button class="plain">Remove</button></form>
+</div>
+{% else %}
+<p class="muted">No boards yet.</p>
+{% endfor %}
+<form method="post" action="{{ url_for('companies') }}" class="card" style="margin-top:1rem">
+  <b>Add a company's job board</b>
+  <div class="grid">
+    <div><label>Job board URL</label><input type="url" name="board_url" placeholder="https://jobs.ashbyhq.com/clickhouse" required></div>
+    <div><label>Name</label><input type="text" name="name" placeholder="ClickHouse"></div>
+    <div><label>Notes</label><input type="text" name="notes" placeholder="Why it's interesting"></div>
+  </div>
+  <p class="muted">Ashby (jobs.ashbyhq.com/…), Greenhouse (boards.greenhouse.io/… or job-boards.greenhouse.io/…) and Lever (jobs.lever.co/…). A company's "Careers" page usually links to one of these.</p>
+  <button>Add &amp; check</button>
+</form>
+
+<h2 id="filters">Filters</h2>
+<p class="muted">Words match whole words, whatever the case, so "crypto" does not match "cryptography". Hidden jobs are not deleted: you can still see them. A change here checks your new jobs again.</p>
+{% set info = {
+  'include_title': ('Roles you want', 'When you list roles, a job whose title has none of them is hidden. Leave it empty to see every role.'),
+  'exclude_title': ('Roles you don\'t want', 'A job whose title has one of these is hidden.'),
+  'exclude_any': ('Words that hide a job', 'A job whose company, title or description mentions one of these is hidden: industries like adtech, fintech or crypto.'),
+  'location_include': ('Locations to keep', 'A check only brings in a job if one of its locations mentions one of these, or is plain "Remote" with no country. Jobs you add yourself are always kept.'),
+} %}
+{% for kind in ['include_title', 'exclude_title', 'exclude_any', 'location_include'] %}
+<div class="card">
+  <b>{{ info[kind][0] }}</b>
+  <p class="muted">{{ info[kind][1] }}</p>
+  {% for r in grouped[kind] %}
+    <span class="chip">{{ r.term }}<form method="post" action="{{ url_for('filters') }}"><button name="delete" value="{{ r.id }}" title="remove">×</button></form></span>
+  {% endfor %}
+  <form method="post" action="{{ url_for('filters') }}" class="row" style="border:0">
+    <input type="hidden" name="kind" value="{{ kind }}">
+    <input type="text" name="term" placeholder="add" style="max-width:240px">
+    <button class="plain">Add</button>
+  </form>
+</div>
+{% endfor %}
+{% endblock %}
