@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block body %}
+<form method="post" class="card" style="max-width:22rem">
+  <h2 style="margin-top:0">Log in</h2>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <label for="handle">Handle</label>
+  <input type="text" id="handle" name="handle" autocomplete="username" autocapitalize="none" required autofocus>
+  <label for="pin">PIN</label>
+  <input type="password" id="pin" name="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"
+         autocomplete="current-password" required style="width:100%">
+  <p><button>Log in</button></p>
+  <p class="muted">No account yet? <a href="{{ url_for('signup', next=next or None) }}">Make one</a> with a handle and a PIN.</p>
+</form>
+{% endblock %}

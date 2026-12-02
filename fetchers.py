@@ -3,9 +3,11 @@
 A job dict has: url, company, title, location, remote (bool), description, source, posted_at.
 """
 import html
+import ipaddress
 import json
 import re
-from urllib.parse import urlparse, parse_qs
+import socket
+from urllib.parse import parse_qs, urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -18,10 +20,36 @@ HEADERS = {
 TIMEOUT = 20
 
 
+MAX_REDIRECTS = 5
+
+
+def _public(url):
+    """Refuse addresses that are not on the public internet. Anyone with an account can make the
+    server fetch a URL, so it must not reach the server itself or the networks around it."""
+    parts = urlparse(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ValueError("only http and https addresses can be read")
+    try:
+        infos = socket.getaddrinfo(parts.hostname, parts.port or (443 if parts.scheme == "https" else 80))
+    except socket.gaierror:
+        raise ValueError(f"can't find {parts.hostname}") from None
+    for info in infos:
+        if not ipaddress.ip_address(info[4][0].split("%")[0]).is_global:
+            raise ValueError(f"{parts.hostname} is not a public address")
+
+
 def _get(url, **kw):
-    r = requests.get(url, headers=HEADERS, timeout=TIMEOUT, **kw)
-    r.raise_for_status()
-    return r
+    # Redirects are followed here, so that each address on the way is checked too.
+    for _ in range(MAX_REDIRECTS + 1):
+        _public(url)
+        r = requests.get(url, headers=HEADERS, timeout=TIMEOUT, allow_redirects=False, **kw)
+        if r.is_redirect:
+            url = urljoin(url, r.headers["Location"])
+            kw.pop("params", None)  # already part of the address it redirected from
+            continue
+        r.raise_for_status()
+        return r
+    raise ValueError("too many redirects")
 
 
 def html_to_text(s):

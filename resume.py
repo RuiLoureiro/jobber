@@ -82,6 +82,7 @@ University Name
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS resumes (
     id INTEGER PRIMARY KEY,
+    user_id INTEGER REFERENCES users (id),
     name TEXT,
     markdown TEXT,
     styles TEXT,
@@ -129,8 +130,9 @@ def style_css(s):
             f"@page {{ size: {s['paper']}; margin: {int(s['margin'])}px; }}\n")
 
 
-def init(app, db, now):
-    """Register resume routes on the Flask app."""
+def init(app, db, now, uid):
+    """Register resume routes on the Flask app. `uid()` is the signed-in account's id: every query
+    is limited to that account's resumes."""
     def styles_of(r):
         try:
             return {**DEFAULT_STYLES, **json.loads(r["styles"] or "{}")}
@@ -138,20 +140,21 @@ def init(app, db, now):
             return dict(DEFAULT_STYLES)
 
     def get(rid):
-        r = db().execute("SELECT * FROM resumes WHERE id = ?", (rid,)).fetchone()
+        r = db().execute("SELECT * FROM resumes WHERE id = ? AND user_id = ?", (rid, uid())).fetchone()
         if not r:
             abort(404)
         return r
 
     def create(name, md_text, styles):
-        cur = db().execute("INSERT INTO resumes (name, markdown, styles, created_at, updated_at) VALUES (?,?,?,?,?)",
-                           (name, md_text, json.dumps(styles), now(), now()))
+        cur = db().execute("INSERT INTO resumes (user_id, name, markdown, styles, created_at, updated_at) "
+                           "VALUES (?,?,?,?,?,?)", (uid(), name, md_text, json.dumps(styles), now(), now()))
         db().commit()
         return cur.lastrowid
 
     @app.context_processor
     def inject_resumes():
-        return {"all_resumes": lambda: db().execute("SELECT id, name FROM resumes ORDER BY name").fetchall()}
+        return {"all_resumes": lambda: db().execute("SELECT id, name FROM resumes WHERE user_id = ? ORDER BY name",
+                                                    (uid(),)).fetchall()}
 
     @app.route("/resumes", methods=["GET", "POST"])
     def resumes():
@@ -159,13 +162,14 @@ def init(app, db, now):
             rid = create(request.form.get("name") or "My resume", DEFAULT_MARKDOWN, DEFAULT_STYLES)
             return redirect(url_for("resume_edit", rid=rid))
         rows = db().execute("""SELECT r.*, (SELECT COUNT(*) FROM jobs j WHERE j.resume_id = r.id) n_jobs
-                               FROM resumes r ORDER BY r.updated_at DESC""").fetchall()
+                               FROM resumes r WHERE r.user_id = ? ORDER BY r.updated_at DESC""", (uid(),)).fetchall()
         return render_template("resumes.html", resumes=rows)
 
     @app.route("/resume/<int:rid>")
     def resume_edit(rid):
         r = get(rid)
-        jobs = db().execute("SELECT id, company, title, description FROM jobs WHERE resume_id = ?", (rid,)).fetchall()
+        jobs = db().execute("SELECT id, company, title, description FROM jobs WHERE resume_id = ? AND user_id = ?",
+                            (rid, uid())).fetchall()
         return render_template("resume_edit.html", r=r, styles=styles_of(r), fonts=FONTS,
                                html=render(r["markdown"]), css=style_css(styles_of(r)), jobs=jobs)
 
@@ -175,7 +179,8 @@ def init(app, db, now):
         data = request.get_json()
         styles = {**DEFAULT_STYLES, **(data.get("styles") or {})}
         db().execute("UPDATE resumes SET markdown = ?, styles = ?, name = COALESCE(NULLIF(?, ''), name), updated_at = ? "
-                     "WHERE id = ?", (data.get("markdown", ""), json.dumps(styles), data.get("name", ""), now(), rid))
+                     "WHERE id = ? AND user_id = ?",
+                     (data.get("markdown", ""), json.dumps(styles), data.get("name", ""), now(), rid, uid()))
         db().commit()
         return jsonify(html=render(data.get("markdown", "")), css=style_css(styles))
 
@@ -192,7 +197,8 @@ def init(app, db, now):
 
     @app.post("/resume/<int:rid>/delete")
     def resume_delete(rid):
-        db().execute("UPDATE jobs SET resume_id = NULL WHERE resume_id = ?", (rid,))
-        db().execute("DELETE FROM resumes WHERE id = ?", (rid,))
+        get(rid)
+        db().execute("UPDATE jobs SET resume_id = NULL WHERE resume_id = ? AND user_id = ?", (rid, uid()))
+        db().execute("DELETE FROM resumes WHERE id = ? AND user_id = ?", (rid, uid()))
         db().commit()
         return redirect(url_for("resumes"))

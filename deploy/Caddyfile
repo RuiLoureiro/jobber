@@ -1,7 +1,7 @@
 # jobber's site, as one site file of the server's edge Caddy (the
 # RuiLoureiro/server repository). `just release` puts the address in and
-# writes it to /opt/edge/caddy/sites/jobber.caddy. The app checks the login
-# itself (APP_USER, APP_PASSWORD).
+# writes it to /opt/edge/caddy/sites/jobber.caddy. The app has its own
+# accounts (a handle and a PIN).
 {$SITE_ADDRESS} {
 	encode
 

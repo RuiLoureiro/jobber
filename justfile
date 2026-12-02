@@ -31,8 +31,8 @@ deploy: build-push release
 release:
     #!/usr/bin/env bash
     set -euo pipefail
-    # Without a password the app has no login, so it never goes live without.
-    grep -q '^APP_PASSWORD=..' .env.prod || { echo "Set APP_PASSWORD in .env.prod first (see .env.prod.example)."; exit 1; }
+    # Without a key, every restart would log everyone out.
+    grep -q '^SECRET_KEY=..' .env.prod || { echo "Set SECRET_KEY in .env.prod first (see .env.prod.example)."; exit 1; }
     rsync -az --delete --exclude .git --exclude .venv --exclude __pycache__ \
         --exclude jobs.db --exclude backups --exclude '.env*' ./ deploy@{{host}}:/opt/jobber/
     { cat .env.prod; printf '\n# The commit whose image runs here (see compose.prod.yml).\nIMAGE_TAG=%s\n' "{{tag}}"; } \

@@ -31,18 +31,24 @@
   .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:1rem; margin-bottom:1rem; }
   .desc { white-space: pre-wrap; max-height: 70vh; overflow:auto; }
   .chip { display:inline-block; padding:0 .5rem; border-radius:999px; border:1px solid var(--line); font-size:.8em; margin: 0 .2rem .2rem 0; }
+  .error { color: var(--warn); }
   .chip form { display:inline; } .chip button { background:none; border:0; color:var(--muted); padding:0 0 0 .2rem; }
 </style>
 </head>
 <body>
 <nav>
   <b>Job hunt</b>
+  {% if g.user %}
   <a href="{{ url_for('index', status='inbox') }}">Inbox</a>
   <a href="{{ url_for('index') }}">Tracker</a>
   <a href="{{ url_for('add') }}">+ Add job</a>
   <a href="{{ url_for('companies') }}">Companies</a>
   <a href="{{ url_for('resumes') }}">Resumes</a>
   <a href="{{ url_for('filters') }}">Filters</a>
+  <form method="post" action="{{ url_for('logout') }}" style="display:inline">
+    <span class="muted">{{ g.user.handle }}</span> <button class="plain">Log out</button>
+  </form>
+  {% endif %}
 </nav>
 <main>{% block body %}{% endblock %}</main>
 </body>
