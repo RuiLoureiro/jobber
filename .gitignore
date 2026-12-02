@@ -2,3 +2,6 @@
 jobs.db
 .env
 __pycache__/
+.env.*
+!.env.prod.example
+backups/

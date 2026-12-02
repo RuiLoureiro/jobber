@@ -18,26 +18,46 @@ A small Flask + SQLite app for finding jobs and tracking applications.
     .venv/bin/flask --app app run --port 8000   # http://127.0.0.1:8000 (macOS uses 5000 for AirPlay)
     .venv/bin/python app.py refresh        # check all boards from the command line
 
-## Deploy on the Hetzner server (Debian/Ubuntu)
+## Deploy
 
-    # on your laptop
-    rsync -av --exclude .venv --exclude jobs.db --exclude .env ./ root@SERVER:/opt/jobhunt/
+jobber runs on the Netcup server, at https://v2202611457345558215.supersrv.de,
+next to other apps. The server and its edge Caddy, which holds ports 80 and
+443 for every app, are in the RuiLoureiro/server repository.
 
-    # on the server
-    apt install -y python3-venv caddy
-    useradd --system --home /opt/jobhunt jobhunt
-    cd /opt/jobhunt
-    python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-    printf 'APP_USER=me\nAPP_PASSWORD=%s\n' "$(openssl rand -base64 18)" > .env && cat .env   # save this password
-    chown -R jobhunt:jobhunt /opt/jobhunt && chmod 600 .env
-    cp deploy/jobhunt.service /etc/systemd/system/ && systemctl enable --now jobhunt
-    # edit deploy/Caddyfile with your domain, then:
-    cp deploy/Caddyfile /etc/caddy/Caddyfile && systemctl reload caddy
+Every push to `main` checks that the app imports, builds the image, pushes it
+to ghcr.io and has the server pull it (`.github/workflows/deploy.yml`). The
+image is tagged with its commit. On the server, `compose.prod.yml` in
+`/opt/jobber` runs two containers from it: `web`, the app, and `refresh`,
+which checks every watched board each morning at 07:00. The database lives in
+the `data` volume and survives deploys. `just deploy` does the same deploy
+from your Mac.
 
-    # check the boards every morning at 07:00
-    echo '0 7 * * * jobhunt cd /opt/jobhunt && .venv/bin/python app.py refresh' > /etc/cron.d/jobhunt
+The app reaches the edge Caddy on a network of its own, so the pages it
+fetches cannot lead it to another app on the server. It uses HTTP basic auth
+(`APP_USER` / `APP_PASSWORD`). If `APP_PASSWORD` is unset there is no login,
+so `just release` refuses to go live without one.
 
-Caddy sets up HTTPS on its own. Ports 80 and 443 have to be open in the Hetzner firewall. The app uses HTTP basic auth
-(`APP_USER` / `APP_PASSWORD`). **If `APP_PASSWORD` is unset there is no login**, which is only OK locally.
+Setting it up, once:
 
-To update later: rsync again, then `systemctl restart jobhunt`. Back up `/opt/jobhunt/jobs.db`, which holds all your data.
+1. Make the production settings, with a new password:
+
+   ```
+   cp .env.prod.example .env.prod
+   sed -i '' "s|^APP_PASSWORD=.*|APP_PASSWORD=$(openssl rand -base64 18)|" .env.prod
+   ```
+
+2. Add the repository secrets that the workflow reads. The deploy key is the
+   server's, the same one the other apps deploy with:
+
+   ```
+   gh secret set DEPLOY_SSH_KEY < ~/.ssh/hanana_deploy
+   ssh-keyscan v2202611457345558215.supersrv.de | gh secret set DEPLOY_KNOWN_HOSTS
+   just env-prod
+   ```
+
+If you change `.env.prod`, run `just env-prod` again, or the next push deploys
+the old settings. To go back to an earlier commit, check it out and run
+`just release`, which builds nothing.
+
+`just backup` copies the database to `backups/`, named by the date. `just logs`
+follows the app's log, and `just logs refresh` the morning check's.

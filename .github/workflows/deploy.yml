@@ -1,0 +1,94 @@
+# A check, then the image is built and pushed to ghcr.io, then the Netcup
+# server pulls it, on every push to main.
+#
+# Repository secrets it needs (see the README's "Deploy"):
+#   DEPLOY_SSH_KEY      private key for the server's `deploy` user
+#   DEPLOY_KNOWN_HOSTS  the server's host keys
+#   ENV_PROD            the whole of .env.prod
+
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One deploy at a time; a newer push waits rather than cancelling one midway.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  # The app has no tests yet: this checks that it installs and imports.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - run: DB_PATH=/tmp/check.db python -c "import app, refresh_daily, fetchers, resume"
+
+  # Builds the image of this commit and pushes it to ghcr.io. The only job
+  # that may write packages.
+  build:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Through env, not ${{ }} in the script: a secret with a $ or a quote in
+      # it would otherwise be read as shell. Compose refuses to build without
+      # the .env that compose.prod.yml names, though a build does not read it.
+      - name: Set up .env.prod
+        env:
+          ENV_PROD: ${{ secrets.ENV_PROD }}
+        run: |
+          printf '%s\n' "$ENV_PROD" > .env.prod
+          cp .env.prod .env
+
+      - run: just build-push
+
+  # Copies the files to the server, which pulls this commit's image and
+  # restarts. Its token can only read packages, and it is the one the server
+  # logs in to ghcr.io with.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+
+      - name: Set up SSH and .env.prod
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          ENV_PROD: ${{ secrets.ENV_PROD }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$ENV_PROD" > .env.prod
+
+      - run: just release
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,4 +1,20 @@
-# Replace with your domain. No domain? Use <server-ip>.sslip.io, e.g. 203-0-113-7.sslip.io
-jobs.example.com {
-    reverse_proxy 127.0.0.1:8000
+# jobber's site, as one site file of the server's edge Caddy (the
+# RuiLoureiro/server repository). `just release` puts the address in and
+# writes it to /opt/edge/caddy/sites/jobber.caddy. The app checks the login
+# itself (APP_USER, APP_PASSWORD).
+{$SITE_ADDRESS} {
+	encode
+
+	# One JSON line per request. A new file every 10 MiB, the old ones
+	# gzipped and deleted after 30 days.
+	log {
+		output file /var/log/caddy/jobber.log {
+			roll_size 10MiB
+			roll_keep 5
+			roll_keep_for 720h
+		}
+		format json
+	}
+
+	reverse_proxy jobber:8000
 }

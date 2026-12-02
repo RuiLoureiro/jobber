@@ -1,0 +1,52 @@
+# jobber on the server, in /opt/jobber, which `just release` copies there.
+# Settings and secrets come from .env next to it, which `just release` writes
+# from .env.prod (see .env.prod.example) with IMAGE_TAG added.
+#
+# The image is built in GitHub Actions (or by `just deploy` on your machine)
+# and pulled from ghcr.io, tagged with its commit, so the server never builds.
+#
+# Nothing here listens outside. The server's edge Caddy (the
+# RuiLoureiro/server repository) holds ports 80 and 443 for every app on the
+# server, and reaches jobber on the network `proxy`, which is jobber's alone.
+# So the pages jobber fetches cannot lead it to another app on the server.
+
+name: jobber
+
+services:
+  web:
+    image: ghcr.io/ruiloureiro/jobber:${IMAGE_TAG:?set IMAGE_TAG to a commit, see the comment at the top}
+    build:
+      context: .
+      # Links the image to the repository, so the workflow's own token can
+      # push it.
+      labels:
+        org.opencontainers.image.source: https://github.com/RuiLoureiro/jobber
+    env_file: .env
+    volumes:
+      - data:/data
+    networks:
+      default:
+      proxy:
+        aliases: [jobber]
+    restart: unless-stopped
+
+  # Checks every watched board each morning at 07:00 (refresh_daily.py).
+  refresh:
+    image: ghcr.io/ruiloureiro/jobber:${IMAGE_TAG:?set IMAGE_TAG to a commit, see the comment at the top}
+    command: ["python", "refresh_daily.py"]
+    env_file: .env
+    volumes:
+      - data:/data
+    restart: unless-stopped
+
+networks:
+  # The app, for the edge Caddy, which `just release` attaches to it (by the
+  # label, through /opt/edge/up.sh).
+  proxy:
+    name: jobber-proxy
+    labels:
+      edge.attach: "true"
+
+volumes:
+  # The SQLite file: everything jobber knows. `just backup` copies it.
+  data:
